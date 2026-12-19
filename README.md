@@ -1,6 +1,20 @@
 # envguard
 
-**Zero-dependency Rust CLI** to validate `.env` files against `.env.example` schemas, catch leaked secrets before they hit Git, diff environments safely, and generate sanitized templates.
+[![Release](https://img.shields.io/github/v/release/XRen78/envguard?style=flat-square&color=58a6ff)](https://github.com/XRen78/envguard/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-zero--deps-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
+
+**Zero-dependency Rust CLI** to validate `.env` files against typed `.env.example` schemas, catch leaked secrets before they hit Git, diff environments safely, and generate sanitized templates.
+
+```text
+$ envguard check --env .env --schema .env.example --strict
+error[INVALID_TYPE] .env:1 — Key 'PORT': expected valid TCP/UDP port (1..65535), got '99999'
+error[MISSING_KEY]  .env:1 — Missing required key 'DATABASE_URL' (defined in .env.example:6)
+error[SECRET_LEAK]  .env.example:9 — Potential leaked secret in 'AWS_ACCESS_KEY_ID' [aws-access-key]
+error[EXTRA_KEY]    .env:4 — Key 'UNTRACKED_FLAG' is present in .env but undocumented in .env.example
+
+Summary: 4 error(s), 0 warning(s)
+```
 
 ## Why envguard?
 
@@ -9,16 +23,17 @@
 - **Secret leak detection** — catches accidentally committed AWS keys, GitHub tokens, Stripe live keys, Slack tokens, private keys, JWTs, URL passwords, and high-entropy secrets in `.env.example`.
 - **CI-native output** — `--format pretty`, `--format json`, or `--format github` (emits GitHub Actions `::error` / `::warning` annotations).
 
-## Quickstart
+## Installation
 
-### Build from source
+Download a prebuilt binary from [Releases](https://github.com/XRen78/envguard/releases), or build from source:
 
 ```bash
-cargo build --release
-# Binary is at target/release/envguard (or envguard.exe on Windows)
+cargo install --git https://github.com/XRen78/envguard
 ```
 
-### Annotate your `.env.example`
+## Quickstart
+
+### 1. Annotate your `.env.example`
 
 ```dotenv
 # @type: port
@@ -38,22 +53,22 @@ WORKERS=4
 DEBUG=false
 ```
 
-### Commands
+### 2. Run checks, scans, init & diffs
 
 ```bash
-# 1. Validate .env against .env.example (and scan .env.example for leaked secrets)
+# Validate .env against .env.example (and scan .env.example for leaked secrets)
 envguard check --env .env --schema .env.example
 
-# Strict mode (fail on undocumented extra keys or duplicates) + GitHub Actions annotations
+# Strict mode + GitHub Actions annotations
 envguard check --strict --format github
 
-# 2. Scan a template file for accidentally committed secrets
+# Scan a template file for accidentally committed secrets
 envguard scan .env.example
 
-# 3. Generate a sanitized .env.example from an existing .env
+# Generate a sanitized .env.example from an existing .env
 envguard init --from .env --out .env.example
 
-# 4. Compare two env files with automatic secret masking
+# Compare two env files with automatic secret masking
 envguard diff .env.staging .env.prod --mask
 ```
 
@@ -65,11 +80,9 @@ envguard diff .env.staging .env.prod --mask
 | `1`  | Validation errors, leaked secrets, or diff detected |
 | `2`  | CLI usage or file I/O error |
 
-## Running Tests
+## Contributing
 
-```bash
-cargo test
-```
+See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## License
 
