@@ -29,6 +29,7 @@ fn main() -> ExitCode {
         "scan" => run_scan(&args[1..]),
         "init" => run_init(&args[1..]),
         "diff" => run_diff(&args[1..]),
+        "export" => run_export(&args[1..]),
         other => {
             eprintln!("Unknown command '{}'. Run 'envguard --help' for usage.", other);
             ExitCode::from(2)
@@ -74,8 +75,9 @@ fn run_check(args: &[String]) -> ExitCode {
                     Some("pretty") => format = OutputFormat::Pretty,
                     Some("json") => format = OutputFormat::Json,
                     Some("github") => format = OutputFormat::Github,
+                    Some("sarif") => format = OutputFormat::Sarif,
                     _ => {
-                        eprintln!("Invalid --format (expected: pretty, json, github)");
+                        eprintln!("Invalid --format (expected: pretty, json, github, sarif)");
                         return ExitCode::from(2);
                     }
                 }
@@ -141,8 +143,9 @@ fn run_scan(args: &[String]) -> ExitCode {
                     Some("pretty") => format = OutputFormat::Pretty,
                     Some("json") => format = OutputFormat::Json,
                     Some("github") => format = OutputFormat::Github,
+                    Some("sarif") => format = OutputFormat::Sarif,
                     _ => {
-                        eprintln!("Invalid --format (expected: pretty, json, github)");
+                        eprintln!("Invalid --format (expected: pretty, json, github, sarif)");
                         return ExitCode::from(2);
                     }
                 }
@@ -277,6 +280,84 @@ fn run_diff(args: &[String]) -> ExitCode {
     } else {
         ExitCode::from(1)
     }
+}
+
+fn run_export(args: &[String]) -> ExitCode {
+    let mut source = ".env".to_string();
+    let mut fmt = "shell".to_string();
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--env" | "-e" => {
+                i += 1;
+                let Some(v) = args.get(i) else {
+                    eprintln!("Missing value for --env");
+                    return ExitCode::from(2);
+                };
+                source = v.clone();
+            }
+            "--format" | "-f" => {
+                i += 1;
+                let Some(v) = args.get(i) else {
+                    eprintln!("Missing value for --format");
+                    return ExitCode::from(2);
+                };
+                fmt = v.clone();
+            }
+            other => {
+                eprintln!("Unknown flag '{}' for 'export'", other);
+                return ExitCode::from(2);
+            }
+        }
+        i += 1;
+    }
+
+    let content = match fs::read_to_string(&source) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("Failed to read '{}': {}", source, e);
+            return ExitCode::from(2);
+        }
+    };
+    let parsed = parse_env(&content);
+
+    match fmt.as_str() {
+        "shell" => {
+            for e in &parsed.entries {
+                let escaped = e.value.replace('\'', "'\"'\"'");
+                println!("export {}='{}'", e.key, escaped);
+            }
+        }
+        "docker" => {
+            let flags: Vec<String> = parsed
+                .entries
+                .iter()
+                .map(|e| format!("-e {}={}", e.key, e.value))
+                .collect();
+            println!("{}", flags.join(" "));
+        }
+        "json" => {
+            let items: Vec<String> = parsed
+                .entries
+                .iter()
+                .map(|e| {
+                    let v = e
+                        .value
+                        .replace('\\', "\\\\")
+                        .replace('"', "\\\"")
+                        .replace('\n', "\\n");
+                    format!("  \"{}\": \"{}\"", e.key, v)
+                })
+                .collect();
+            println!("{{\n{}\n}}", items.join(",\n"));
+        }
+        other => {
+            eprintln!("Invalid --format '{}' (expected: shell, docker, json)", other);
+            return ExitCode::from(2);
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 fn print_help() {

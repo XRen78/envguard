@@ -6,6 +6,7 @@ pub enum OutputFormat {
     Pretty,
     Json,
     Github,
+    Sarif,
 }
 
 pub fn format_diagnostics(diags: &[Diagnostic], format: OutputFormat, color: bool) -> String {
@@ -13,6 +14,7 @@ pub fn format_diagnostics(diags: &[Diagnostic], format: OutputFormat, color: boo
         OutputFormat::Pretty => format_pretty(diags, color),
         OutputFormat::Json => format_json(diags),
         OutputFormat::Github => format_github(diags),
+        OutputFormat::Sarif => format_sarif(diags),
     }
 }
 
@@ -153,6 +155,29 @@ pub fn format_diff(items: &[DiffItem], color: bool) -> String {
         }
     }
     out
+}
+
+fn format_sarif(diags: &[Diagnostic]) -> String {
+    let mut results = Vec::new();
+    for d in diags {
+        let level = match d.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        results.push(format!(
+            "        {{\"ruleId\":\"{}\",\"level\":\"{}\",\"message\":{{\"text\":\"{}\"}},\"locations\":[{{\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":\"{}\"}},\"region\":{{\"startLine\":{}}}}}}}]}}",
+            escape_json(d.code),
+            level,
+            escape_json(&d.message),
+            escape_json(&d.file),
+            d.line.max(1)
+        ));
+    }
+    format!(
+        "{{\n  \"version\": \"2.1.0\",\n  \"$schema\": \"https://json.schemastore.org/sarif-2.1.0.json\",\n  \"runs\": [\n    {{\n      \"tool\": {{\n        \"driver\": {{\n          \"name\": \"envguard\",\n          \"version\": \"{}\"\n        }}\n      }},\n      \"results\": [\n{}\n      ]\n    }}\n  ]\n}}\n",
+        env!("CARGO_PKG_VERSION"),
+        results.join(",\n")
+    )
 }
 
 fn escape_json(s: &str) -> String {

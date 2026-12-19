@@ -1,6 +1,6 @@
 [package]
 name = "envguard"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Zero-dependency CLI to validate .env files against .env.example schemas, detect leaked secrets, diff environments, and generate safe templates."
 license = "MIT"

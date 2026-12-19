@@ -168,3 +168,40 @@ fn cli_init_and_diff_work_end_to_end() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn cli_sarif_and_export_work() {
+    let dir = temp_dir("sarif_export");
+    let schema = dir.join(".env.example");
+    let env_file = dir.join(".env");
+
+    fs::write(&schema, "# @type: port\nPORT=3000\n").unwrap();
+    fs::write(&env_file, "PORT=notaport\nAPP_NAME=demo\n").unwrap();
+
+    let sarif_out = Command::new(bin_path())
+        .args([
+            "check",
+            "--env",
+            env_file.to_str().unwrap(),
+            "--schema",
+            schema.to_str().unwrap(),
+            "--format",
+            "sarif",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(sarif_out.status.code(), Some(1));
+    let sarif = String::from_utf8_lossy(&sarif_out.stdout);
+    assert!(sarif.contains("\"version\": \"2.1.0\""));
+    assert!(sarif.contains("\"ruleId\":\"INVALID_TYPE\""));
+
+    let exp_out = Command::new(bin_path())
+        .args(["export", "--env", env_file.to_str().unwrap(), "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(exp_out.status.success());
+    let exp = String::from_utf8_lossy(&exp_out.stdout);
+    assert!(exp.contains("\"APP_NAME\": \"demo\""));
+
+    let _ = fs::remove_dir_all(&dir);
+}
