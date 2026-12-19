@@ -1,0 +1,16 @@
+[package]
+name = "envguard"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency CLI to validate .env files against .env.example schemas, detect leaked secrets, diff environments, and generate safe templates."
+license = "MIT"
+keywords = ["dotenv", "env", "cli", "security", "validation"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "envguard"
+path = "src/main.rs"
+
+[lib]
+name = "envguard"
+path = "src/lib.rs"
